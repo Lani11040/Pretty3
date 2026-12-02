@@ -1,3 +1,9 @@
+# Pretty3 project
+uploads/
+outputs/
+.env.*
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
