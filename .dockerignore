@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!backend/
+!backend/**/*.py
+!frontend/
+!frontend/*.html
+!frontend/*.css
+!frontend/*.js
+!frontend/assets/
+!frontend/assets/*.svg
+**/__pycache__/
+**/.env*
+**/*.pyc
