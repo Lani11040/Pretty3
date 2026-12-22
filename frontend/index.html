@@ -1,5 +1,104 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pretty3 · 그림 선택</title>
-<style>body{font:1rem/1.6 system-ui,sans-serif;background:#f5f7f6;color:#172822;margin:0}main{max-width:40rem;margin:8vh auto;padding:2rem;background:white;border-radius:1rem}img{display:block;max-width:100%;max-height:22rem;margin-top:1rem}img[hidden]{display:none}</style>
-<main><h1>그림 선택</h1><label for="picture">PNG 또는 JPG 파일</label> <input id="picture" type="file" accept="image/png,image/jpeg"><p role="status" id="status"></p><img hidden id="preview" alt="선택한 그림의 원본 미리보기"></main>
-<script src="upload.js"></script></html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pretty3 · 그림에서 STL로</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="upload.js" defer></script>
+</head>
+<body>
+  <header><strong>Pretty3</strong><button id="help"><img src="assets/help.svg" alt="">도움말</button></header>
+  <nav aria-label="변환 단계">
+    <button data-step="select" aria-current="step"><img src="assets/picture.svg" alt="">그림</button>
+    <button data-step="settings" disabled><img src="assets/sliders.svg" alt="">두께</button>
+    <button data-step="ready" disabled><img src="assets/download.svg" alt="">저장</button>
+  </nav>
+  <main>
+    <p id="status" role="alert"></p>
+    <section id="select">
+      <div id="drop">
+        <div class="icons"><span><img src="assets/image.svg" alt=""></span><img src="assets/arrow.svg" alt=""><span><img src="assets/cube.svg" alt=""></span></div>
+        <h1 tabindex="-1">그림을 놓아주세요</h1>
+        <input id="picture" type="file" accept="image/png,image/jpeg" hidden>
+        <button class="primary" id="choose"><img src="assets/plus.svg" alt="">그림 선택</button>
+        <small>PNG · JPG · 최대 5 MiB</small>
+      </div>
+      <h2>예제로 시작</h2>
+      <div class="samples">
+        <button data-sample="logo"><span class="thumb">M</span>로고<img src="assets/link.svg" alt=""></button>
+        <button data-sample="drawing"><span class="thumb"><img src="assets/daisy.svg" alt=""></span>손그림<img src="assets/next.svg" alt=""></button>
+        <button data-sample="keyring"><span class="thumb"><img src="assets/ring.svg" alt=""><img src="assets/flower.svg" alt=""></span>키링<img src="assets/next.svg" alt=""></button>
+      </div>
+    </section>
+    <section id="settings" hidden>
+      <div class="heading"><h1 tabindex="-1">두께 설정</h1><span id="name"></span></div>
+      <div class="editor">
+        <div class="preview">
+          <b>정면</b>
+          <div class="face"><img id="preview" alt="선택한 원본 그림"></div>
+          <div class="measure" id="spanWidth"></div>
+          <b>측면</b>
+          <div class="edge"><div id="bar"></div><b id="spanDepth"></b></div>
+          <small>원본 비율로 추정한 모습입니다. 변환할 때 여백을 제외한 윤곽으로 크기를 맞춰요.</small>
+        </div>
+        <form id="options">
+          <h2>크기</h2>
+          <div class="sizes">
+            <label>가로<span><input name="width_mm" type="number" min="0.001" max="999999.999" step="0.001" required value="50">mm</span></label>
+            <label>세로<span><input name="height_mm" type="number" min="0.001" max="999999.999" step="0.001" required disabled>mm</span></label>
+          </div>
+          <label><input name="keep_aspect_ratio" type="checkbox" checked>비율 유지 <small id="estimate">세로는 예상값</small></label>
+          <hr>
+          <label class="depth">두께<span><input name="thickness_mm" type="number" min="0.001" max="999999.999" step="0.001" required value="3">mm</span></label>
+          <hr>
+          <b>그림의 윤곽 그대로</b><small>바닥판 없음</small>
+          <label><input type="checkbox" name="keyring_enabled">상단 중앙에 키링 구멍 추가 (지름 4 mm)</label>
+          <button id="make" class="primary" type="submit">STL 만들기 →</button>
+        </form>
+      </div>
+      <div class="bottom"><button data-step="select">다른 그림 선택</button><small>두께를 확인하고 STL로 저장하세요.</small></div>
+    </section>
+    <section id="ready" hidden>
+      <div class="summary">
+        <span class="check"><img src="assets/check.svg" alt=""></span>
+        <h1 tabindex="-1">STL 준비 완료</h1>
+        <p>그림이 입체 파일로 준비되었어요.</p>
+        <div class="file">
+          <img id="thumbnail" alt="원본 그림">
+          <div><h2 id="filename"></h2><p id="dimensions"></p><small id="details"></small></div>
+        </div>
+        <p id="warnings"></p>
+        <button id="download" class="primary">↓　STL 다운로드</button>
+        <div class="actions"><button data-step="settings">두께 다시 조정</button><button data-step="select">새 그림으로 시작</button></div>
+      </div>
+      <div class="guide">
+        <div><img src="assets/stl.svg" alt=""><b>STL 받기</b><small>생성 후 7일간 다운로드</small></div>
+        <div><img src="assets/slicer.svg" alt=""><b>슬라이서에서 설정</b><small>Cura 등에서 파일 열기</small></div>
+        <div><img src="assets/printer.svg" alt=""><b>프린터로 출력</b><small>프린터 방식에 맞게 전송</small></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="instructions" aria-labelledby="help-title">
+    <form method="dialog">
+      <div class="heading"><h2 id="help-title">이렇게 만들어요</h2><button aria-label="닫기">×</button></div>
+      <div class="guide">
+        <div><img src="assets/picture.svg" alt=""><b>그림 선택</b><small>PNG · JPG</small></div>
+        <div><img src="assets/sliders.svg" alt=""><b>두께 확인</b><small>기본 3 mm</small></div>
+        <div><img src="assets/download.svg" alt=""><b>STL 받기</b><small>출력 준비 파일</small></div>
+      </div>
+      <p>투명하거나 밝은 배경에 윤곽이 뚜렷한 어두운 그림을 골라 주세요. 가로와 세로는 그림 바깥의 여백을 빼고 계산합니다.</p>
+      <p>받은 STL을 Cura 같은 슬라이서에서 열고 프린터와 재료에 맞게 설정하세요. 슬라이서는 입체 파일을 프린터가 읽는 층별 명령으로 바꿔 줍니다.</p>
+      <button class="primary">닫기</button>
+    </form>
+  </dialog>
+  <dialog id="saved" aria-labelledby="saved-title">
+    <form method="dialog">
+      <span class="check"><img src="assets/check.svg" alt=""></span>
+      <h2 id="saved-title">다운로드를 시작했어요</h2>
+      <p>브라우저의 다운로드 목록에서 파일을 확인하세요.<br>생성 후 7일(168시간) 동안 다시 받을 수 있어요.</p>
+      <button class="primary">확인</button>
+    </form>
+  </dialog>
+</body>
+</html>

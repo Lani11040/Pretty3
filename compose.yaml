@@ -1,0 +1,44 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD: ${PRETTY3_MYSQL_ROOT_PASSWORD:?Set PRETTY3_MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: pretty3_app
+      MYSQL_PASSWORD: ${PRETTY3_DB_PASSWORD:?Set PRETTY3_DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/pretty3_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/compose_grants.sql:/docker-entrypoint-initdb.d/02-grants.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u pretty3_app -e 'SELECT id FROM pretty3_dev.conversions LIMIT 0'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 10
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PRETTY3_DB_HOST: db
+      PRETTY3_DB_NAME: pretty3_dev
+      PRETTY3_DB_USER: pretty3_app
+      PRETTY3_DB_PASSWORD: ${PRETTY3_DB_PASSWORD:?Set PRETTY3_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - stl_files:/app/outputs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/db',timeout=4).close()"]
+      interval: 15s
+      timeout: 6s
+      start_period: 25s
+      retries: 5
+
+volumes:
+  mysql_data:
+  stl_files:
