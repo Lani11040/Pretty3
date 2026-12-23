@@ -58,23 +58,21 @@ async function example(name) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext("2d");
-  if (name === "logo") {
-    ctx.font = "bold 460px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("M", 256, 420);
-  } else {
-    const flower = document.querySelector('[data-sample="drawing"] .thumb img');
-    await flower.decode();
-    // White paper keeps the drawn lines. Transparency gives the keyring a solid body.
-    if (name === "drawing") {
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, 512, 512);
-    }
-    ctx.drawImage(flower, 16, 21, 480, 470);
-    if (name === "keyring") {
-      ctx.globalCompositeOperation = "source-in";
-      ctx.fillRect(0, 0, 512, 512);
-    }
+  // Each sample draws its own thumbnail artwork, so the result does not depend on fonts.
+  const art = document.querySelector(`[data-sample="${name}"] .thumb img:last-child`);
+  await art.decode();
+  const scale = 480 / Math.max(art.naturalWidth, art.naturalHeight);
+  const width = art.naturalWidth * scale;
+  const height = art.naturalHeight * scale;
+  // White paper keeps the drawn lines. Transparency gives the logo and keyring a solid body.
+  if (name === "drawing") {
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 512, 512);
+  }
+  ctx.drawImage(art, (512 - width) / 2, (512 - height) / 2, width, height);
+  if (name === "keyring") {
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillRect(0, 0, 512, 512);
   }
   const png = await new Promise(resolve => canvas.toBlob(resolve));
   if (!png) throw new Error();
@@ -104,6 +102,7 @@ async function select(files, sample) {
     result = null;
     form.reset();
     fields.keyring_enabled.checked = sample === "keyring";
+    fields.auto_correct.checked = sample === "drawing";
     $("name").textContent = file.name;
     await preview.decode();
     estimate();
@@ -141,10 +140,16 @@ form.oninput = () => {
   estimate();
 };
 
+const hints = {
+  NO_CONTOUR: "선이 진하고 배경과 색이 확실히 다른 그림인지 확인해 주세요.",
+  KEYRING_NOT_FIT: "가로 길이를 늘리거나 키링 구멍을 끄고 다시 만들어 보세요.",
+};
+
 async function apiError(response) {
   const data = await response.json().catch(() => null);
   const detail = data?.detail;
-  message(detail?.message || "요청을 처리하지 못했어요. 서버 상태를 확인해 주세요. (" + response.status + ")", detail?.field);
+  const text = detail?.message || "요청을 처리하지 못했어요. 서버 상태를 확인해 주세요. (" + response.status + ")";
+  message([text, hints[detail?.code]].filter(Boolean).join(" "), detail?.field);
 }
 
 form.onsubmit = async event => {
@@ -153,7 +158,7 @@ form.onsubmit = async event => {
   message("");
   const body = new FormData(form);
   body.set("file", selected);
-  for (const name of ["keep_aspect_ratio", "keyring_enabled"]) {
+  for (const name of ["keep_aspect_ratio", "keyring_enabled", "auto_correct"]) {
     body.set(name, String(fields[name].checked));
   }
   lock(true);
@@ -167,7 +172,11 @@ form.onsubmit = async event => {
     $("dimensions").textContent = [result.width_mm, result.height_mm, result.thickness_mm].join(" × ") + " mm";
     $("details").textContent = result.size_bytes.toLocaleString("ko-KR") + " 바이트 · 바닥판 없음" +
       (fields.keyring_enabled.checked ? " · 키링 구멍 포함" : "");
-    $("warnings").textContent = result.warnings.map(w => w.message).join(" ");
+    $("warnings").replaceChildren(...result.warnings.map(warning => {
+      const line = document.createElement("p");
+      line.textContent = warning.message;
+      return line;
+    }));
     show("ready");
   } catch {
     message("변환 결과를 확인하지 못했어요. 연결을 확인해 주세요. 자동으로 다시 보내지 않습니다.");
