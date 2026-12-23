@@ -1,4 +1,4 @@
-"""API and storage tests (week 5, cases 33-42).
+"""API and storage tests (week 5, cases 33-42 and 53-54).
 
 Requests run in-process through the ASGI interface. MySQL and the outputs folder are
 replaced with mocks and a temporary directory, so real data is never touched.
@@ -198,6 +198,23 @@ class Api(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertIs(convert.call_args.args[5], False)
         self.assertEqual(body["warnings"], [])
+
+    def test_53_empty_drawing_is_422_not_500(self):
+        dot = page(200, 200)
+        dot[100, 100] = 0
+        for auto in ("false", "true"):
+            with self.subTest(auto=auto):
+                status, body = post({"auto_correct": auto}, encode(dot))
+                self.assertEqual(status, 422)
+                self.assertEqual((body["detail"]["code"], body["detail"]["field"]), ("NO_CONTOUR", "file"))
+                self.assertTrue(body["detail"]["message"])
+        self.save.assert_not_called()
+
+    def test_54_correction_limit_is_422(self):
+        status, body = post({"width_mm": "0.001", "auto_correct": "true"})
+        self.assertEqual(status, 422)
+        self.assertEqual((body["detail"]["code"], body["detail"]["field"]), ("INVALID_INPUT", "auto_correct"))
+        self.save.assert_not_called()
 
 
 class Storage(unittest.TestCase):

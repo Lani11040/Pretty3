@@ -1,4 +1,4 @@
-"""Image processing and STL regression tests (week 5, cases 01-32).
+"""Image processing and STL regression tests (week 5, cases 01-32 and 49-52).
 
 Every image is generated in memory with fixed coordinates or fixed random seeds.
 """
@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import time
 import unittest
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -18,6 +19,7 @@ import trimesh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from backend.conversion import outline  # noqa: E402
 from backend.conversion.outline import MIN_FEATURE_MM, InvalidDrawing, convert_image  # noqa: E402
 
 
@@ -453,6 +455,56 @@ class Keyring(Checks):
         cv2.circle(pixels, (200, 200), 180, 0, 10)
         error = self.rejects("KEYRING_NOT_FIT", encode(pixels), keyring=True)
         self.assertEqual(error.field, "keyring_enabled")
+
+
+class Stability(Checks):
+    """Cases 49-52: empty results and work limits (pre-merge check, 2026-12-24)."""
+
+    def test_49_drawing_made_only_of_specks(self):
+        dot = page(200, 200)
+        dot[100, 100] = 0
+        dots = page(200, 200)
+        dots[20:180:20, 20:180:20] = 0  # 64 single pixels, all removed as specks
+        for data in (encode(dot), encode(dots)):
+            for auto in (False, True):
+                with self.subTest(auto=auto):
+                    error = self.rejects("NO_CONTOUR", data, auto=auto)
+                    self.assertEqual(error.field, "file")
+                    self.assertIn("잡티", str(error))
+
+    def test_50_nothing_left_after_correction(self):
+        with mock.patch.object(outline, "_correct", side_effect=lambda mask, per_px: (mask * 0, {})):
+            self.rejects("NO_CONTOUR", encode(frame(pad=20)), auto=True)
+        with self.assertRaises(InvalidDrawing):
+            outline._extent(np.zeros((5, 5), np.uint8))
+
+    def test_51_correction_limits_are_checked_before_allocation(self):
+        # The values only; no array of the rejected size is created.
+        too_big = [
+            (200, 200, 0.001 / 200),  # 0.001 mm print: margin 360,002 px, about 519 GB
+            (400, 320, 0.5 / 400),  # stroke kernel 2,000 px
+            (8192, 1953, 0.0026),  # 32.03 million padded cells, kernel 962 px
+        ]
+        for width_px, height_px, per_px in too_big:
+            with self.subTest(per_px=per_px), self.assertRaises(InvalidDrawing) as caught:
+                outline._correction_margin(width_px, height_px, per_px)
+            self.assertEqual((caught.exception.code, caught.exception.field), ("INVALID_INPUT", "auto_correct"))
+        # Largest images allowed by the 16 million pixel limit, printed 50 mm wide.
+        for width_px, height_px in ((8192, 1953), (4000, 4000), (1953, 8192)):
+            margin = outline._correction_margin(width_px, height_px, 50 / width_px)
+            self.assertLessEqual((width_px + 2 * margin) * (height_px + 2 * margin), outline.MAX_WORK_PIXELS)
+
+        with mock.patch.object(outline.np, "pad", side_effect=AssertionError("allocated")) as pad:
+            error = self.rejects("INVALID_INPUT", encode(frame(pad=20)), width="0.001", auto=True)
+            self.assertEqual(error.field, "auto_correct")
+            self.rejects("INVALID_INPUT", encode(frame(pad=20)), width="0.5", auto=True)
+        pad.assert_not_called()
+
+    def test_52_tiny_print_without_auto_correct_still_converts(self):
+        # Without correction no margin is added, so the work stays at the image size.
+        result = convert(encode(frame(pad=20)), width="0.001")
+        self.assertEqual(result.stats["parts"], 1)
+        self.assertEqual(result.width_mm, Decimal("0.001"))
 
 
 if __name__ == "__main__":

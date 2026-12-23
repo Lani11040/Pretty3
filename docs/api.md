@@ -88,8 +88,8 @@ GET /api/conversions/{id}/download · id는 양의 정수. 성공은 200, 본문
 |---|---|---|---|
 |413|FILE_TOO_LARGE|파일 크기 상한 초과|작은 파일 선택 안내|
 |415|UNSUPPORTED_FORMAT|PNG·JPEG 외 형식|지원 형식 표시|
-|422|INVALID_INPUT|필드 누락, 잘못된 숫자·옵션·ID|해당 입력 강조|
-|422|INVALID_IMAGE / NO_CONTOUR|파일 손상·해상도 초과·지나치게 복잡한 그림 / 변환할 윤곽 없음(단색, 완전 투명, 대비 부족 포함)|그림 재선택 안내|
+|422|INVALID_INPUT|필드 누락, 잘못된 숫자·옵션·ID. 출력 크기에 비해 해상도가 너무 높아 자동 보정 작업 한도를 넘으면 field=auto_correct|해당 입력 강조|
+|422|INVALID_IMAGE / NO_CONTOUR|파일 손상·해상도 초과·지나치게 복잡한 그림 / 변환할 윤곽 없음(단색, 완전 투명, 대비 부족, 잡티로만 이루어진 그림, 자동 보정 후 남은 윤곽 없음 포함)|그림 재선택 안내|
 |422|BACKGROUND_UNCLEAR|사진·무늬 배경처럼 그림과 배경을 구분하기 어려움|단색 배경이나 투명 PNG 사용 안내|
 |422|INVALID_GEOMETRY|윤곽이 한 점에서 맞닿거나 스스로 교차해 닫힌 입체를 만들 수 없음. message에 원인별 안내|손그림 자동 보정 또는 그림 정리 안내|
 |422|KEYRING_NOT_FIT|구멍을 몸체에 배치할 수 없음|크기 또는 옵션 변경 안내|
@@ -100,7 +100,8 @@ GET /api/conversions/{id}/download · id는 양의 정수. 성공은 200, 본문
 ### 변환 처리 기준 (2026-12-23 구현, 임시 값 포함)
 설정값은 `backend/conversion/outline.py` 위쪽에 모여 있다. 시험 출력으로 확정하기 전까지 아래 수치는 임시 기준이다.
 - 배경 분리: 투명 PNG는 투명도로, 나머지는 밝기 두 갈래(Otsu)로 나눈다. 어느 쪽이 배경인지는 이미지 테두리와 네 모서리로 판단한다. 두 갈래의 분리도가 낮거나 중간 밝기 픽셀이 10%를 넘으면 BACKGROUND_UNCLEAR로 거절한다. 단색·저대비(밝기 차 24 미만)는 NO_CONTOUR다.
-- 잡티: 그림 크기의 1%보다 작고 완성 크기 0.5mm보다 작은 조각과 구멍을 지운다. 그보다 큰 점·장식은 남기고 DISCONNECTED_PARTS로 알린다.
+- 잡티: 그림 크기의 1%보다 작고 완성 크기 0.5mm보다 작은 조각과 구멍을 지운다. 그보다 큰 점·장식은 남기고 DISCONNECTED_PARTS로 알린다. 지운 뒤 남은 그림이 없으면 NO_CONTOUR다.
+- 자동 보정 작업 한도: 보정은 그림 둘레에 (1mm+0.8mm)만큼 여백을 두고 mm 단위 커널로 계산하므로, 출력이 아주 작고 해상도가 높으면 배열이 커진다. 배열을 만들기 전에 여백 포함 작업 크기 3,200만 칸(MAX_WORK_PIXELS), 선 판별 커널 1,000px(MAX_CORRECTION_PX, 0.0025mm/px)를 넘는지 계산해 넘으면 INVALID_INPUT(field=auto_correct)로 거절한다. 자동 보정을 끄면 여백이 1px이라 원본 해상도 한도만 적용된다.
 - 얇은 선: 선 중심의 폭이 0.8mm(MIN_FEATURE_MM)보다 얇으면 THIN_FEATURE. auto_correct가 켜지면 0.8mm로 굵힌다.
 - 끊긴 선: auto_correct가 켜져 있을 때 2.5mm보다 가는 선의 1mm(GAP_CLOSE_MM) 이하 틈만 잇는다. 그보다 넓은 C자 틈과 점선은 유지한다.
 - 다듬기: 윤곽 단순화 허용 오차는 기본 0.02mm, auto_correct 0.08mm이며 최대 0.1mm다. 그림의 맨 위·아래·왼쪽·오른쪽 점은 단순화에서 빼서 치수가 변하지 않는다. 단순화 후 점 30,000개, 조각 512개를 넘으면 INVALID_IMAGE다.

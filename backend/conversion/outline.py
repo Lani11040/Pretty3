@@ -29,6 +29,10 @@ AMBIGUOUS_SEPARATION = 0.85  # required when the image corners disagree on the b
 MAX_MIDTONES = 0.1  # share of pixels between the two tones; clean drawings stay near 0.01
 
 WORK_KERNEL_PX = 31  # larger morphology kernels run on a reduced copy
+# Auto correction pads the drawing by its largest reach and runs kernels sized in mm, so a
+# tiny print of a large image needs huge arrays. Both limits are checked before allocating.
+MAX_WORK_PIXELS = 32_000_000  # padded mask cells, twice the image limit
+MAX_CORRECTION_PX = 1_000  # stroke detection kernel; caps the smoothing sigma near 32 px
 
 MAX_TRANSITIONS = 250_000
 MAX_CONTOURS = 512
@@ -158,6 +162,11 @@ def _clean(mask: np.ndarray, width_mm, height_mm):
     pinholes = pinholes[pinholes > 0]
     if len(pinholes):
         cleaned |= np.isin(labels, pinholes)
+    if not cleaned.any():
+        raise InvalidDrawing(
+            "NO_CONTOUR",
+            "그림이 점처럼 작아 잡티로 정리되었습니다. 더 크고 진한 선으로 그린 그림을 사용해 주세요.",
+        )
     return cleaned.astype(np.uint8) * 255, len(specks), len(pinholes)
 
 
@@ -173,7 +182,23 @@ def _crop(mask: np.ndarray, margin: int) -> np.ndarray:
 def _extent(mask: np.ndarray) -> tuple[int, int]:
     rows = np.flatnonzero(mask.any(axis=1))
     cols = np.flatnonzero(mask.any(axis=0))
-    return cols[-1] - cols[0] + 1, rows[-1] - rows[0] + 1
+    if not len(rows):
+        raise InvalidDrawing("NO_CONTOUR", "그림의 윤곽을 찾지 못했습니다.")
+    return int(cols[-1] - cols[0] + 1), int(rows[-1] - rows[0] + 1)
+
+
+def _correction_margin(width_px: int, height_px: int, per_px: float) -> int:
+    """Padding that auto correction may grow into, validated before the padded mask exists."""
+    margin = int(np.ceil((GAP_CLOSE_MM + MIN_FEATURE_MM) / per_px)) + 2
+    cells = (width_px + 2 * margin) * (height_px + 2 * margin)
+    if STROKE_MM / per_px > MAX_CORRECTION_PX or cells > MAX_WORK_PIXELS:
+        raise InvalidDrawing(
+            "INVALID_INPUT",
+            "출력 크기에 비해 그림 해상도가 너무 높아 손그림 자동 보정을 할 수 없습니다. "
+            "가로 길이를 늘리거나 그림 해상도를 줄이거나 자동 보정을 꺼 주세요.",
+            "auto_correct",
+        )
+    return margin
 
 
 def _disk(diameter: float) -> np.ndarray:
@@ -386,12 +411,16 @@ def convert_image(
 
     width_px, height_px = _extent(mask)
     per_px = _mm_per_px(width_mm, height_mm, width_px, height_px)
-    margin = int(np.ceil((GAP_CLOSE_MM + MIN_FEATURE_MM) / per_px)) + 2 if auto_correct else 1
+    margin = _correction_margin(width_px, height_px, per_px) if auto_correct else 1
     # Cropping to the drawing makes every later step independent of the outer padding.
     mask = _crop(mask, margin)
     corrections = {}
     if auto_correct:
         mask, corrections = _correct(mask, per_px)
+        if not mask.any():
+            raise InvalidDrawing(
+                "NO_CONTOUR", "자동 보정 후 남은 윤곽이 없습니다. 자동 보정을 끄거나 더 굵은 선을 사용해 주세요."
+            )
         width_px, height_px = _extent(mask)
         per_px = _mm_per_px(width_mm, height_mm, width_px, height_px)
     thin_mm = _thin_width_mm(mask, per_px)
