@@ -22,12 +22,12 @@
         <h1 tabindex="-1">그림을 놓아주세요</h1>
         <input id="picture" type="file" accept="image/png,image/jpeg" hidden>
         <button class="primary" id="choose"><img src="assets/plus.svg" alt="">그림 선택</button>
-        <small>PNG · JPG · 최대 5 MiB</small>
+        <small>PNG · JPG · 최대 5 MiB · 단색 배경이나 투명 배경 권장</small>
       </div>
       <h2>예제로 시작</h2>
       <div class="samples">
-        <button data-sample="logo"><span class="thumb">M</span>로고<img src="assets/link.svg" alt=""></button>
-        <button data-sample="drawing"><span class="thumb"><img src="assets/daisy.svg" alt=""></span>손그림<img src="assets/next.svg" alt=""></button>
+        <button data-sample="logo"><span class="thumb"><img src="assets/sample-logo.svg" alt=""></span>로고<img src="assets/link.svg" alt=""></button>
+        <button data-sample="drawing"><span class="thumb"><img src="assets/sample-drawing.svg" alt=""></span>손그림<img src="assets/next.svg" alt=""></button>
         <button data-sample="keyring"><span class="thumb"><img src="assets/ring.svg" alt=""><img src="assets/flower.svg" alt=""></span>키링<img src="assets/next.svg" alt=""></button>
       </div>
     </section>
@@ -54,6 +54,7 @@
           <hr>
           <b>그림의 윤곽 그대로</b><small>바닥판 없음</small>
           <label><input type="checkbox" name="keyring_enabled">상단 중앙에 키링 구멍 추가 (지름 4 mm)</label>
+          <label><input type="checkbox" name="auto_correct">손그림 자동 보정 <small>작은 틈 연결 · 얇은 선 보강 · 윤곽 다듬기</small></label>
           <button id="make" class="primary" type="submit">STL 만들기 →</button>
         </form>
       </div>
@@ -68,7 +69,7 @@
           <img id="thumbnail" alt="원본 그림">
           <div><h2 id="filename"></h2><p id="dimensions"></p><small id="details"></small></div>
         </div>
-        <p id="warnings"></p>
+        <div id="warnings" role="status"></div>
         <button id="download" class="primary">↓　STL 다운로드</button>
         <div class="actions"><button data-step="settings">두께 다시 조정</button><button data-step="select">새 그림으로 시작</button></div>
       </div>
@@ -88,6 +89,7 @@
         <div><img src="assets/download.svg" alt=""><b>STL 받기</b><small>출력 준비 파일</small></div>
       </div>
       <p>투명하거나 밝은 배경에 윤곽이 뚜렷한 어두운 그림을 골라 주세요. 가로와 세로는 그림 바깥의 여백을 빼고 계산합니다.</p>
+      <p>선은 완성 크기 기준 0.8 mm 이상으로 그려 주세요(가로 50 mm라면 그림 폭의 약 1.6%). 사진이나 무늬가 있는 배경은 그림과 배경을 구분하지 못할 수 있어요. 작은 잡티는 항상 지우고, 손그림 자동 보정을 켜면 1 mm 이하로 끊긴 선을 잇고 얇은 선을 굵게 다듬습니다.</p>
       <p>받은 STL을 Cura 같은 슬라이서에서 열고 프린터와 재료에 맞게 설정하세요. 슬라이서는 입체 파일을 프린터가 읽는 층별 명령으로 바꿔 줍니다.</p>
       <button class="primary">닫기</button>
     </form>

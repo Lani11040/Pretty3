@@ -46,6 +46,7 @@ def create_conversion(
     thickness_mm: Annotated[str, Form()] = "3",
     keep_aspect_ratio: Annotated[Flag, Form()] = "true",
     keyring_enabled: Annotated[Flag, Form()] = "false",
+    auto_correct: Annotated[Flag, Form(description="손그림 자동 보정")] = "false",
 ):
     keep_ratio = keep_aspect_ratio == "true"
     keyring = keyring_enabled == "true"
@@ -68,7 +69,7 @@ def create_conversion(
         raise error(422, "INVALID_IMAGE", "빈 파일입니다.", "file")
 
     try:
-        result = convert_image(data, width, height, thickness, keyring)
+        result = convert_image(data, width, height, thickness, keyring, auto_correct == "true")
     except InvalidDrawing as exc:
         status = 415 if exc.code == "UNSUPPORTED_FORMAT" else 422
         raise error(status, exc.code, str(exc), exc.field) from exc
@@ -90,7 +91,7 @@ def create_conversion(
         "height_mm": float(result.height_mm),
         "thickness_mm": float(result.thickness_mm),
         "download_url": f"/api/conversions/{conversion_id}/download",
-        "warnings": [],
+        "warnings": result.warnings,
     }
 
 

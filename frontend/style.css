@@ -31,6 +31,9 @@ main, .preview, #options, .file, dialog { border-radius: 12px; border: 1px solid
 main { margin: 24px; display: flex; flex-direction: column; min-width: 0; }
 section { display: flex; flex-direction: column; flex: 1; }
 #status:not(:empty), #warnings:not(:empty) { padding: 12px; margin-bottom: 14px; color: #932a15; background: #fff3ed; border-radius: 8px; }
+#warnings:not(:empty) { color: #6b4a00; background: #fff8e6; text-align: left; }
+#warnings p { margin: 0; color: inherit; }
+#warnings p + p { margin-top: 6px; }
 #drop {
   display: flex; align-items: center; justify-content: center; flex-direction: column;
   flex: 1; min-height: 350px; background: #fafafa; border-radius: 12px; border: 2px dashed #dedede;

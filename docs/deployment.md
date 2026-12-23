@@ -36,7 +36,7 @@ curl -fsS http://127.0.0.1:8000/api/health
 curl -fsS http://127.0.0.1:8000/api/health/db
 ```
 
-두 서비스가 healthy이고 두 응답이 모두 `{"status":"ok"}`여야 한다. 실패하면 `docker compose logs --tail=60 web db`를 서버 안에서 확인한다. Python 3.14용 배포 패키지가 없는 CPU에서는 빌드가 실패할 수 있다. 사용할 서버의 CPU에서 빌드하고 한 번 변환해 본 뒤 용량을 정한다.
+두 서비스가 healthy이고 두 응답이 모두 `{"status":"ok"}`여야 한다. 실패하면 `docker compose logs --tail=60 web db`를 서버 안에서 확인한다. Python 3.14용 배포 패키지가 없는 CPU에서는 빌드가 실패할 수 있다. 사용할 서버의 CPU에서 빌드하고 한 번 변환해 본 뒤 용량을 정한다. 손그림 자동 보정 변환 한 건은 작업 한도 안에서 메모리를 최대 약 0.5GB 쓸 수 있다([5주차 보고서 6-1장](week5-test-report.md)).
 
 - 새 MySQL 데이터 볼륨에서만 최초 초기화가 실행된다. 컨테이너가 `pretty3_app`을 만든 뒤 `db/pretty3_schema.sql`과 `db/compose_grants.sql`을 순서대로 읽는다. 앱에는 변환 테이블 SELECT·INSERT만 준다. 기존 데이터 볼륨에서 비밀번호 변경이나 스키마 수정은 별도로 처리한다.
 - 로컬 Workbench에서 `compose_grants.sql`을 실행할 필요가 없다.
